@@ -90,6 +90,7 @@ export interface PlanOptions {
   projectConfig?: string; // path to project JSON config (omit for greenfield)
   newProject?: string; // project name for greenfield mode
   existingContract?: string; // resume from a previous contract
+  featureDescription?: string; // what feature to build (skips interactive phase)
 }
 
 export interface BuildOptions {

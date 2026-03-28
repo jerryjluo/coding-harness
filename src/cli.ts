@@ -40,12 +40,14 @@ program
   .option('-p, --project <config>', 'Path to project config JSON')
   .option('--new <name>', 'Greenfield mode: create a new project with this name')
   .option('--contract <path>', 'Resume from an existing contract')
-  .action(async (opts: { project?: string; new?: string; contract?: string }) => {
+  .option('-f, --feature <description>', 'Feature description (skips interactive phase)')
+  .action(async (opts: { project?: string; new?: string; contract?: string; feature?: string }) => {
     try {
       const result = await plan({
         projectConfig: opts.project ? resolve(opts.project) : undefined,
         newProject: opts.new ?? undefined,
         existingContract: opts.contract ? resolve(opts.contract) : undefined,
+        featureDescription: opts.feature ?? undefined,
       });
       console.log('\nPlanning artifacts:');
       console.log(`  Contract:       ${result.contractPath}`);
@@ -111,16 +113,19 @@ program
   .description('Plan interactively, then build autonomously (convenience combo)')
   .option('-p, --project <config>', 'Path to project config JSON')
   .option('--new <name>', 'Greenfield mode: create a new project with this name')
+  .option('-f, --feature <description>', 'Feature description (skips interactive phase)')
   .option('-m, --max-cycles <n>', 'Maximum generate-evaluate cycles', '5')
   .action(async (opts: {
     project?: string;
     new?: string;
+    feature?: string;
     maxCycles: string;
   }) => {
     try {
       const result = await run({
         projectConfig: opts.project ? resolve(opts.project) : undefined,
         newProject: opts.new ?? undefined,
+        featureDescription: opts.feature ?? undefined,
         maxCycles: parseInt(opts.maxCycles, 10),
       });
 

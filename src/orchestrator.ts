@@ -85,6 +85,7 @@ export async function plan(options: PlanOptions): Promise<PlanResult> {
     projectName: options.newProject ?? undefined,
     handoffDir,
     cwd,
+    featureDescription: options.featureDescription ?? undefined,
   });
 
   log(`Planning complete — cost: $${result.usage.costUSD.toFixed(4)}`);

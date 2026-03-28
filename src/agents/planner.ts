@@ -37,13 +37,19 @@ Start by asking the developer what they want to build.`;
   } else {
     prompt = `Plan a feature for this project.
 
-${options.featureDescription ? `Feature idea: ${options.featureDescription}\n` : 'Ask the developer what feature they want to build.\n'}
-Explore the codebase, have a conversation with the developer to clarify requirements, then produce:
-1. ${options.handoffDir}/feature-contract.md
-2. ${options.handoffDir}/design-doc.md
-3. ${options.handoffDir}/behavioral-spec.md
+Feature to build: ${options.featureDescription ?? 'NOT PROVIDED — you must ask the developer what they want.'}
 
-Start by exploring the codebase to understand the current state, then discuss the feature with the developer.`;
+Your task:
+1. Explore the codebase to understand the current architecture, patterns, and relevant existing code.
+2. Design the feature based on what you learn from the codebase and the feature description.
+3. Use the Write tool to create ALL THREE of these files:
+   - ${options.handoffDir}/feature-contract.md
+   - ${options.handoffDir}/design-doc.md
+   - ${options.handoffDir}/behavioral-spec.md
+
+CRITICAL: You MUST use the Write tool to create each artifact file. Do NOT just output the content as text — the files must exist on disk when you are done. If the directory does not exist, create it first with a mkdir command.
+
+Start by exploring the codebase to understand the current state, then produce the planning artifacts.`;
   }
 
   return runAgent('planner', {
