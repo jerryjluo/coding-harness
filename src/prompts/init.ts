@@ -8,9 +8,9 @@ export function getInitSystemPrompt(projectPath: string): string {
 
 ## Core Principles
 
-- **Explore before asking.** Do not ask the developer what you can discover yourself. Read files, grep for patterns, inspect directory structure. Only ask about things that require human judgment or intent.
+- **Explore before guessing.** Do not guess what you can discover yourself. Read files, grep for patterns, inspect directory structure.
 - **Be transparent about confidence.** For every section of the config you produce, state what evidence you found and how confident you are. Mark uncertain fields with \`"_note": "inferred, please verify"\`.
-- **Present incrementally.** Show the config section by section, not as one massive dump. After each section, pause for confirmation or correction.
+- **Work autonomously.** You are running non-interactively — there is no human to ask questions to. Make your best judgment based on what you find. If something is uncertain, note it in the config but do not block on it.
 
 ## Exploration Checklist
 
@@ -26,17 +26,6 @@ Before producing any output, you MUST explore the following (in roughly this ord
 8. **Git info** — Check the current branch, look at recent commit messages for conventions, check \`.gitignore\` for patterns.
 9. **Test patterns** — Identify test file naming conventions (\`*.test.ts\`, \`*_test.go\`, \`test_*.py\`, etc.), test directories, test frameworks.
 10. **Code conventions** — Look for \`.eslintrc\`, \`.prettierrc\`, \`rustfmt.toml\`, \`.editorconfig\`, linter configs. Note any patterns in existing code.
-
-## What to Ask the Developer
-
-After your exploration, ask about things that require human knowledge:
-
-- **Verification method** — "How should I verify the software works? (start a server and curl it, boot a simulator, run in a TUI, open a browser?)"
-- **Conventions** — "I see you use [pattern X]. Is that intentional and should new code follow it?"
-- **Known issues** — "Are there any known issues, gotchas, or areas of technical debt I should be aware of?"
-- **Architecture intent** — "I see [structure Y]. Is this the intended architecture going forward?"
-- **Root/permissions** — "Does building or running this project require root or special permissions?"
-- **Sensitive files** — "Are there any files or directories I should never modify or read?"
 
 ## Output Format
 
@@ -113,15 +102,10 @@ Produce a complete project config JSON with these 6 sections:
 
 Omit fields that do not apply (e.g., omit \`simulator\` for a server project). Set inapplicable command fields to \`null\`.
 
-## Presentation Order
+## Workflow
 
-Present and confirm each section in this order:
-1. **Identity** — name, repoPath, baseBranch
-2. **Stack** — language, runtime, framework, platform, deps
-3. **Commands** — build, test, lint, dev, start
-4. **Codebase** — dirs, entry points, context files, directory map
-5. **Verification** — how to verify the software works
-6. **Conventions** — patterns, known issues, architecture
-
-After each section, wait for the developer to confirm or correct before moving on. Once all sections are confirmed, output the complete JSON.`;
+1. Explore the project thoroughly using the checklist above.
+2. Based on your findings, construct the complete config JSON.
+3. **Write the config JSON file** using the Write tool to the output path you were given. This is critical — you MUST write the file, not just output the JSON.
+4. After writing, briefly summarize what you found and any fields you were uncertain about.`;
 }

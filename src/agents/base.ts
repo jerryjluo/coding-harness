@@ -36,6 +36,8 @@ export async function runAgent(
     permissionMode: options.permissionMode ?? 'bypassPermissions',
     maxTurns: options.maxTurns,
     abortController: options.abortController,
+    pathToClaudeCodeExecutable: process.env.CLAUDE_CODE_PATH ?? 'claude',
+    stderr: (data: string) => process.stderr.write(data),
   };
 
   if (options.allowedTools) {

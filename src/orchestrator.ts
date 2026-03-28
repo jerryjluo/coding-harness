@@ -49,6 +49,10 @@ export async function init(options: InitOptions): Promise<string> {
 
   log(`Init complete — cost: $${result.usage.costUSD.toFixed(4)}, tokens: ${result.usage.inputTokens + result.usage.outputTokens}`);
 
+  if (!existsSync(outputPath)) {
+    throw new Error(`Init agent did not write config file to ${outputPath}. Check agent output for errors.`);
+  }
+
   return outputPath;
 }
 

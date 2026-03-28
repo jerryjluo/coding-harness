@@ -13,9 +13,9 @@ export async function runInitAgent(options: InitAgentOptions): Promise<AgentRunR
 
   const prompt = `Explore the project at ${options.projectPath} and generate a project config JSON file.
 
-Write the final config to: ${options.outputConfigPath}
+You MUST write the final config JSON to this exact path: ${options.outputConfigPath}
 
-Start by exploring the project structure, then present your findings and ask me questions about anything you're uncertain about.`;
+Explore the project structure thoroughly, then write the complete config JSON file. Do not ask questions — make your best judgment based on what you find. Mark uncertain fields with "_note" annotations.`;
 
   return runAgent('init', {
     prompt,
