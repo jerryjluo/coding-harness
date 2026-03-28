@@ -1,0 +1,143 @@
+#!/usr/bin/env node
+
+import { Command } from 'commander';
+import { resolve } from 'node:path';
+import { init, plan, build, run } from './orchestrator.js';
+
+const program = new Command();
+
+program
+  .name('harness')
+  .description('Autonomous coding agent harness with generator-evaluator architecture')
+  .version('0.1.0');
+
+// ─── harness init <path> ─────────────────────────────────────
+
+program
+  .command('init')
+  .description('Explore a project and generate its config')
+  .argument('<path>', 'Path to the project to explore')
+  .option('-o, --output <path>', 'Output path for the config JSON')
+  .action(async (projectPath: string, opts: { output?: string }) => {
+    try {
+      const configPath = await init({
+        projectPath: resolve(projectPath),
+        outputPath: opts.output ? resolve(opts.output) : undefined,
+      });
+      console.log(`\nConfig written to: ${configPath}`);
+    } catch (err) {
+      console.error('Init failed:', err);
+      process.exit(1);
+    }
+  });
+
+// ─── harness plan ────────────────────────────────────────────
+
+program
+  .command('plan')
+  .description('Interactive planning session to produce feature contract, design doc, and behavioral spec')
+  .option('-p, --project <config>', 'Path to project config JSON')
+  .option('--new <name>', 'Greenfield mode: create a new project with this name')
+  .option('--contract <path>', 'Resume from an existing contract')
+  .action(async (opts: { project?: string; new?: string; contract?: string }) => {
+    try {
+      const result = await plan({
+        projectConfig: opts.project ? resolve(opts.project) : undefined,
+        newProject: opts.new ?? undefined,
+        existingContract: opts.contract ? resolve(opts.contract) : undefined,
+      });
+      console.log('\nPlanning artifacts:');
+      console.log(`  Contract:       ${result.contractPath}`);
+      console.log(`  Design doc:     ${result.designDocPath}`);
+      console.log(`  Behavioral spec: ${result.behavioralSpecPath}`);
+      if (result.projectConfigPath) {
+        console.log(`  Project config:  ${result.projectConfigPath}`);
+      }
+      console.log(`  Cost: $${result.costUSD.toFixed(4)}`);
+    } catch (err) {
+      console.error('Planning failed:', err);
+      process.exit(1);
+    }
+  });
+
+// ─── harness build ───────────────────────────────────────────
+
+program
+  .command('build')
+  .description('Autonomous build loop: generate code and evaluate until PASS or max retries')
+  .requiredOption('-p, --project <config>', 'Path to project config JSON')
+  .requiredOption('-c, --contract <path>', 'Path to feature-contract.md')
+  .requiredOption('-b, --behavioral-spec <path>', 'Path to behavioral-spec.md')
+  .option('-d, --design-doc <path>', 'Path to design-doc.md')
+  .option('-m, --max-cycles <n>', 'Maximum generate-evaluate cycles', '5')
+  .action(async (opts: {
+    project: string;
+    contract: string;
+    behavioralSpec: string;
+    designDoc?: string;
+    maxCycles: string;
+  }) => {
+    try {
+      const result = await build({
+        projectConfig: resolve(opts.project),
+        contractPath: resolve(opts.contract),
+        behavioralSpecPath: resolve(opts.behavioralSpec),
+        designDocPath: opts.designDoc ? resolve(opts.designDoc) : undefined,
+        maxCycles: parseInt(opts.maxCycles, 10),
+      });
+
+      if (result.success) {
+        console.log(`\nSUCCESS — Branch: ${result.branchName}`);
+        console.log(`Worktree: ${result.worktreePath}`);
+      } else {
+        console.log(`\nFAIL after ${result.totalCycles} cycles`);
+      }
+
+      console.log(`Total cost: $${result.totalCostUSD.toFixed(4)}`);
+      console.log(`Total duration: ${(result.totalDurationMs / 1000 / 60).toFixed(1)} minutes`);
+
+      process.exit(result.success ? 0 : 1);
+    } catch (err) {
+      console.error('Build failed:', err);
+      process.exit(1);
+    }
+  });
+
+// ─── harness run ─────────────────────────────────────────────
+
+program
+  .command('run')
+  .description('Plan interactively, then build autonomously (convenience combo)')
+  .option('-p, --project <config>', 'Path to project config JSON')
+  .option('--new <name>', 'Greenfield mode: create a new project with this name')
+  .option('-m, --max-cycles <n>', 'Maximum generate-evaluate cycles', '5')
+  .action(async (opts: {
+    project?: string;
+    new?: string;
+    maxCycles: string;
+  }) => {
+    try {
+      const result = await run({
+        projectConfig: opts.project ? resolve(opts.project) : undefined,
+        newProject: opts.new ?? undefined,
+        maxCycles: parseInt(opts.maxCycles, 10),
+      });
+
+      if (result.build.success) {
+        console.log(`\nSUCCESS — Branch: ${result.build.branchName}`);
+      } else {
+        console.log(`\nFAIL after ${result.build.totalCycles} cycles`);
+      }
+
+      console.log(`Plan cost: $${result.plan.costUSD.toFixed(4)}`);
+      console.log(`Build cost: $${result.build.totalCostUSD.toFixed(4)}`);
+      console.log(`Total: $${(result.plan.costUSD + result.build.totalCostUSD).toFixed(4)}`);
+
+      process.exit(result.build.success ? 0 : 1);
+    } catch (err) {
+      console.error('Run failed:', err);
+      process.exit(1);
+    }
+  });
+
+program.parse();
