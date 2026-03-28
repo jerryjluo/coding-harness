@@ -49,7 +49,8 @@ program
         existingContract: opts.contract ? resolve(opts.contract) : undefined,
         featureDescription: opts.feature ?? undefined,
       });
-      console.log('\nPlanning artifacts:');
+      console.log(`\nFeature: ${result.featureName}`);
+      console.log('Planning artifacts:');
       console.log(`  Contract:       ${result.contractPath}`);
       console.log(`  Design doc:     ${result.designDocPath}`);
       console.log(`  Behavioral spec: ${result.behavioralSpecPath}`);

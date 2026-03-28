@@ -3,6 +3,7 @@ import { join, resolve } from 'node:path';
 import { existsSync } from 'node:fs';
 import { WorktreeManager } from './worktree.js';
 import { HandoffManager } from './handoff.js';
+import { generateFeatureName } from './names.js';
 import { runInitAgent } from './agents/init.js';
 import { runPlannerAgent } from './agents/planner.js';
 import { runGeneratorAgent } from './agents/generator.js';
@@ -76,14 +77,18 @@ export async function plan(options: PlanOptions): Promise<PlanResult> {
     log(`Repo: ${projectConfig.repoPath}`);
   }
 
-  // Create a temporary handoff directory for planning artifacts
-  const handoffDir = join(cwd, DEFAULTS.HANDOFF_DIR);
+  // Generate a unique feature name and create the .harness/<name>/ directory
+  const featureName = generateFeatureName();
+  const featureDir = join(cwd, DEFAULTS.HARNESS_DIR, featureName);
+
+  log(`Feature name: ${featureName}`);
+  log(`Artifacts dir: ${featureDir}`);
 
   const result = await runPlannerAgent({
     projectConfigPath: options.projectConfig ?? undefined,
     isGreenfield,
     projectName: options.newProject ?? undefined,
-    handoffDir,
+    handoffDir: featureDir,
     cwd,
     featureDescription: options.featureDescription ?? undefined,
   });
@@ -91,9 +96,10 @@ export async function plan(options: PlanOptions): Promise<PlanResult> {
   log(`Planning complete — cost: $${result.usage.costUSD.toFixed(4)}`);
 
   const planResult: PlanResult = {
-    contractPath: join(handoffDir, 'feature-contract.md'),
-    designDocPath: join(handoffDir, 'design-doc.md'),
-    behavioralSpecPath: join(handoffDir, 'behavioral-spec.md'),
+    featureName,
+    contractPath: join(featureDir, 'feature-contract.md'),
+    designDocPath: join(featureDir, 'design-doc.md'),
+    behavioralSpecPath: join(featureDir, 'behavioral-spec.md'),
     costUSD: result.usage.costUSD,
   };
 
@@ -120,42 +126,24 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
   log(`Project: ${projectConfig.name}`);
   log(`Max cycles: ${maxCycles}`);
 
-  // Read planning artifacts from the source handoff directory
-  const sourceHandoff = new HandoffManager(options.handoffDir);
-  const sourcePaths = sourceHandoff.getPaths();
+  // The feature dir (.harness/<name>/) holds both planning artifacts and the worktree
+  const handoff = new HandoffManager(options.handoffDir);
+  const paths = handoff.getPaths();
 
-  // Create worktree
+  // Create worktree inside the feature directory
   const worktreeManager = new WorktreeManager();
-  const featureName = extractFeatureName(sourcePaths.featureContract);
   const worktree = await worktreeManager.create(
     projectConfig.repoPath,
-    featureName,
+    options.handoffDir,
     projectConfig.baseBranch,
   );
 
   log(`Worktree created: ${worktree.path}`);
   log(`Branch: ${worktree.branch}`);
 
-  // Set up handoff manager in worktree and copy planning artifacts
-  const handoff = new HandoffManager(worktree.handoffDir);
-  await handoff.ensureDir();
-
-  const contract = await readFile(sourcePaths.featureContract, 'utf-8');
-  await handoff.writeFeatureContract(contract);
-
-  if (existsSync(sourcePaths.designDoc)) {
-    const designDoc = await readFile(sourcePaths.designDoc, 'utf-8');
-    await handoff.writeDesignDoc(designDoc);
-  }
-
-  const behavioralSpec = await readFile(sourcePaths.behavioralSpec, 'utf-8');
-  await handoff.writeBehavioralSpec(behavioralSpec);
-
   const startTime = Date.now();
   const cycles: CycleResult[] = [];
   let finalVerdict: 'PASS' | 'FAIL' = 'FAIL';
-
-  const paths = handoff.getPaths();
 
   for (let cycle = 1; cycle <= maxCycles; cycle++) {
     logPhase(`Cycle ${cycle}/${maxCycles}`);
@@ -171,6 +159,7 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
       contractPath: paths.featureContract,
       designDocPath: paths.designDoc,
       evalReportPath: cycle > 1 ? paths.evalReport : null,
+      selfEvalPath: paths.selfEval,
       worktreePath: worktree.path,
       isRetry: cycle > 1,
       cycle,
@@ -311,10 +300,3 @@ export async function run(options: PlanOptions & { maxCycles?: number }): Promis
   return { plan: planResult, build: buildResult };
 }
 
-// ─── Helpers ─────────────────────────────────────────────────
-
-function extractFeatureName(contractPath: string): string {
-  // Try to extract a meaningful name from the contract file path or content
-  const fileName = contractPath.split('/').pop() ?? 'feature';
-  return fileName.replace(/\.md$/, '').replace(/feature-contract/, 'feature');
-}

@@ -136,6 +136,7 @@ export interface BuildResult {
 }
 
 export interface PlanResult {
+  featureName: string;
   contractPath: string;
   designDocPath: string;
   behavioralSpecPath: string;
@@ -211,6 +212,6 @@ export const DEFAULTS = {
   EVALUATOR_MODEL: 'claude-opus-4-6',
   PLANNER_MODEL: 'claude-sonnet-4-6',
   INIT_MODEL: 'claude-sonnet-4-6',
-  HANDOFF_DIR: 'handoff',
+  HARNESS_DIR: '.harness',
   PROJECTS_DIR: 'projects',
 } as const;

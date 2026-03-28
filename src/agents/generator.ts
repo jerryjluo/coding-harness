@@ -9,6 +9,7 @@ export interface GeneratorAgentOptions {
   contractPath: string;
   designDocPath: string;
   evalReportPath: string | null;
+  selfEvalPath: string;
   worktreePath: string;
   isRetry: boolean;
   cycle: number;
@@ -37,14 +38,14 @@ ${evalReport}
 
 Read the feature contract at ${options.contractPath} and the design doc at ${options.designDocPath}, then fix the issues identified above.
 
-After fixing, write your self-evaluation to ${options.worktreePath}/handoff/self-eval.md`;
+After fixing, write your self-evaluation to ${options.selfEvalPath}`;
   } else {
     prompt = `Implement the feature described in the feature contract.
 
 1. Read the feature contract at ${options.contractPath}
 2. Read the design doc at ${options.designDocPath}
 3. Implement the feature, working incrementally (change, build, test, repeat)
-4. After implementation, write your self-evaluation to ${options.worktreePath}/handoff/self-eval.md
+4. After implementation, write your self-evaluation to ${options.selfEvalPath}
 
 The self-eval should check each acceptance criterion from the contract with an honest pass/fail assessment.`;
   }

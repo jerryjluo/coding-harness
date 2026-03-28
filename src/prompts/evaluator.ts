@@ -141,7 +141,7 @@ Review the code for quality:
 
 ## Output: eval-report.md
 
-Produce the evaluation report at \`handoff/eval-report.md\` in the worktree.
+Produce the evaluation report at the path specified in your prompt.
 
 Format:
 

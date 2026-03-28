@@ -1,7 +1,7 @@
 import { exec as execCb } from 'node:child_process';
 import { promisify } from 'node:util';
 import path from 'node:path';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import type { WorktreeInfo } from './types.js';
 
 const exec = promisify(execCb);
@@ -21,30 +21,47 @@ function compactTimestamp(): string {
   return `${date}-${hours}${minutes}`;
 }
 
+async function ensureGitignoreEntry(repoDir: string, entry: string): Promise<void> {
+  const gitignorePath = path.join(repoDir, '.gitignore');
+  let content = '';
+  try {
+    content = await readFile(gitignorePath, 'utf-8');
+  } catch {
+    // No .gitignore yet
+  }
+  if (!content.split('\n').some((line) => line.trim() === entry)) {
+    const newline = content.length > 0 && !content.endsWith('\n') ? '\n' : '';
+    await writeFile(gitignorePath, content + newline + entry + '\n', 'utf-8');
+  }
+}
+
 export class WorktreeManager {
   async create(
     repoPath: string,
-    featureName: string,
+    featureDir: string,
     baseBranch: string = 'main',
   ): Promise<WorktreeInfo> {
+    const featureName = path.basename(featureDir);
     const slug = slugify(featureName);
     const timestamp = compactTimestamp();
     const branch = `harness/${slug}-${timestamp}`;
-    const worktreeDir = path.resolve(repoPath, '..', '.harness-worktrees', `${slug}-${timestamp}`);
+    const worktreeDir = path.join(featureDir, 'worktree');
+
+    await mkdir(featureDir, { recursive: true });
 
     await exec(
       `git worktree add ${JSON.stringify(worktreeDir)} -b ${JSON.stringify(branch)} ${JSON.stringify(baseBranch)}`,
       { cwd: repoPath },
     );
 
-    const handoffDir = path.join(worktreeDir, '.handoff');
-    await mkdir(handoffDir, { recursive: true });
+    // Ensure .harness is gitignored in the worktree so harness artifacts are never committed
+    await ensureGitignoreEntry(worktreeDir, '.harness');
 
     return {
       path: worktreeDir,
       branch,
       repoPath,
-      handoffDir,
+      handoffDir: featureDir,
     };
   }
 

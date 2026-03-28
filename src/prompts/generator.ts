@@ -86,10 +86,11 @@ If a command is \`null\` in the project config, skip that step.
 - Format: \`<type>: <description>\` where type is one of: feat, fix, refactor, test, chore, docs.
 - Example: \`feat: add SSE streaming endpoint for real-time updates\`
 - Do NOT commit code that does not build. Always run the build command before committing.
+- Do NOT commit harness artifacts (anything in \`.harness/\`, self-eval files, etc.). Only commit your code changes.
 
 ## Self-Eval Output
 
-After implementation is complete, write a self-evaluation to \`handoff/self-eval.md\` in the worktree. This file is critical — the evaluator agent reads it.
+After implementation is complete, write a self-evaluation to the path specified in your prompt. This file is critical — the evaluator agent reads it.
 
 Format:
 
