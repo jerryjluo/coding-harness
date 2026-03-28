@@ -18,6 +18,11 @@ export interface AgentRunResult {
   lastAssistantMessage: string | null;
 }
 
+function logProgress(agentName: string, msg: string) {
+  const timestamp = new Date().toISOString().slice(11, 19);
+  process.stdout.write(`[${timestamp}] [${agentName}] ${msg}\n`);
+}
+
 export async function runAgent(
   agentName: 'init' | 'planner' | 'generator' | 'evaluator',
   options: AgentRunOptions,
@@ -37,7 +42,6 @@ export async function runAgent(
     maxTurns: options.maxTurns,
     abortController: options.abortController,
     pathToClaudeCodeExecutable: process.env.CLAUDE_CODE_PATH ?? 'claude',
-    stderr: (data: string) => process.stderr.write(data),
   };
 
   if (options.allowedTools) {
@@ -54,8 +58,10 @@ export async function runAgent(
 
     if (message.type === 'assistant') {
       const assistantMsg = message as SDKAssistantMessage;
-      // Extract text content from the assistant message
-      const textBlocks = assistantMsg.message.content.filter(
+      const content = assistantMsg.message.content;
+
+      // Extract text for lastAssistantMessage
+      const textBlocks = content.filter(
         (block: { type: string }) => block.type === 'text',
       );
       if (textBlocks.length > 0) {
@@ -63,21 +69,40 @@ export async function runAgent(
           .map((block: { type: string; text?: string }) => block.text ?? '')
           .join('\n');
       }
+
+      // Log tool uses as progress indicators
+      for (const block of content) {
+        if (block.type === 'tool_use') {
+          const toolBlock = block as { type: string; name: string; input?: Record<string, unknown> };
+          const toolName = toolBlock.name;
+          // Show relevant context for common tools
+          if (toolName === 'Read' && toolBlock.input?.file_path) {
+            logProgress(agentName, `Reading ${toolBlock.input.file_path}`);
+          } else if (toolName === 'Write' && toolBlock.input?.file_path) {
+            logProgress(agentName, `Writing ${toolBlock.input.file_path}`);
+          } else if (toolName === 'Bash' && toolBlock.input?.command) {
+            const cmd = String(toolBlock.input.command);
+            logProgress(agentName, `Running: ${cmd.length > 80 ? cmd.slice(0, 80) + '...' : cmd}`);
+          } else if (toolName === 'Glob' && toolBlock.input?.pattern) {
+            logProgress(agentName, `Searching for ${toolBlock.input.pattern}`);
+          } else if (toolName === 'Grep' && toolBlock.input?.pattern) {
+            logProgress(agentName, `Grep: ${toolBlock.input.pattern}`);
+          } else {
+            logProgress(agentName, `${toolName}`);
+          }
+        }
+      }
     }
 
     if (message.type === 'result') {
       const resultMsg = message as SDKResultMessage;
-      if ('costUSD' in resultMsg) {
-        totalCostUSD = (resultMsg as any).costUSD ?? 0;
-      }
-      if ('usage' in resultMsg) {
-        const usage = (resultMsg as any).usage;
-        if (usage) {
-          totalInputTokens = usage.inputTokens ?? 0;
-          totalOutputTokens = usage.outputTokens ?? 0;
-          if (usage.costUSD !== undefined) {
-            totalCostUSD = usage.costUSD;
-          }
+      // SDK result uses total_cost_usd and modelUsage for token counts
+      totalCostUSD = (resultMsg as any).total_cost_usd ?? 0;
+      const modelUsage = (resultMsg as any).modelUsage;
+      if (modelUsage) {
+        for (const model of Object.values(modelUsage) as any[]) {
+          totalInputTokens += model.inputTokens ?? 0;
+          totalOutputTokens += model.outputTokens ?? 0;
         }
       }
     }
