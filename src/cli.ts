@@ -72,21 +72,26 @@ program
   .requiredOption('-p, --project <config>', 'Path to project config JSON')
   .requiredOption('-d, --handoff-dir <path>', 'Path to handoff directory containing planning artifacts')
   .option('-m, --max-cycles <n>', 'Maximum generate-evaluate cycles', '5')
+  .option('--no-worktree', 'Work in-place on current branch instead of creating a worktree')
   .action(async (opts: {
     project: string;
     handoffDir: string;
     maxCycles: string;
+    worktree: boolean;
   }) => {
     try {
       const result = await build({
         projectConfig: resolve(opts.project),
         handoffDir: resolve(opts.handoffDir),
         maxCycles: parseInt(opts.maxCycles, 10),
+        useWorktree: opts.worktree,
       });
 
       if (result.success) {
         console.log(`\nSUCCESS — Branch: ${result.branchName}`);
-        console.log(`Worktree: ${result.worktreePath}`);
+        if (result.useWorktree) {
+          console.log(`Worktree: ${result.workDir}`);
+        }
       } else {
         console.log(`\nFAIL after ${result.totalCycles} cycles`);
       }
@@ -110,11 +115,13 @@ program
   .option('--new <name>', 'Greenfield mode: create a new project with this name')
   .option('-f, --feature <description>', 'Feature description (skips interactive phase)')
   .option('-m, --max-cycles <n>', 'Maximum generate-evaluate cycles', '5')
+  .option('--no-worktree', 'Work in-place on current branch instead of creating a worktree')
   .action(async (opts: {
     project?: string;
     new?: string;
     feature?: string;
     maxCycles: string;
+    worktree: boolean;
   }) => {
     try {
       const result = await run({
@@ -122,10 +129,14 @@ program
         newProject: opts.new ?? undefined,
         featureDescription: opts.feature ?? undefined,
         maxCycles: parseInt(opts.maxCycles, 10),
+        useWorktree: opts.worktree,
       });
 
       if (result.build.success) {
         console.log(`\nSUCCESS — Branch: ${result.build.branchName}`);
+        if (result.build.useWorktree) {
+          console.log(`Worktree: ${result.build.workDir}`);
+        }
       } else {
         console.log(`\nFAIL after ${result.build.totalCycles} cycles`);
       }

@@ -1,6 +1,8 @@
 import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { existsSync } from 'node:fs';
+import { exec as execCb } from 'node:child_process';
+import { promisify } from 'node:util';
 import { WorktreeManager } from './worktree.js';
 import { HandoffManager } from './handoff.js';
 import { generateFeatureName } from './names.js';
@@ -123,23 +125,44 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
   const configContent = await readFile(options.projectConfig, 'utf-8');
   const projectConfig = JSON.parse(configContent) as ProjectConfig;
 
+  const useWorktree = options.useWorktree !== false;
+
   log(`Project: ${projectConfig.name}`);
   log(`Max cycles: ${maxCycles}`);
+  log(`Mode: ${useWorktree ? 'worktree (isolated branch)' : 'in-place (current branch)'}`);
 
   // The feature dir (.harness/<name>/) holds both planning artifacts and the worktree
   const handoff = new HandoffManager(options.handoffDir);
   const paths = handoff.getPaths();
 
-  // Create worktree inside the feature directory
-  const worktreeManager = new WorktreeManager();
-  const worktree = await worktreeManager.create(
-    projectConfig.repoPath,
-    options.handoffDir,
-    projectConfig.baseBranch,
-  );
+  let worktreeManager: WorktreeManager | null = null;
+  let worktree: import('./types.js').WorktreeInfo | null = null;
+  let workDir: string;
+  let branchName: string;
 
-  log(`Worktree created: ${worktree.path}`);
-  log(`Branch: ${worktree.branch}`);
+  if (useWorktree) {
+    // Create worktree inside the feature directory
+    worktreeManager = new WorktreeManager();
+    worktree = await worktreeManager.create(
+      projectConfig.repoPath,
+      options.handoffDir,
+      projectConfig.baseBranch,
+    );
+    workDir = worktree.path;
+    branchName = worktree.branch;
+
+    log(`Worktree created: ${workDir}`);
+    log(`Branch: ${branchName}`);
+  } else {
+    // Work directly in the project repo on whatever branch is checked out
+    workDir = projectConfig.repoPath;
+    const exec = promisify(execCb);
+    const { stdout } = await exec('git rev-parse --abbrev-ref HEAD', { cwd: workDir });
+    branchName = stdout.trim();
+
+    log(`Working in-place: ${workDir}`);
+    log(`Current branch: ${branchName}`);
+  }
 
   const startTime = Date.now();
   const cycles: CycleResult[] = [];
@@ -160,7 +183,7 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
       designDocPath: paths.designDoc,
       evalReportPath: cycle > 1 ? paths.evalReport : null,
       selfEvalPath: paths.selfEval,
-      worktreePath: worktree.path,
+      worktreePath: workDir,
       isRetry: cycle > 1,
       cycle,
     });
@@ -189,7 +212,7 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
       contractPath: paths.featureContract,
       behavioralSpecPath: paths.behavioralSpec,
       selfEvalPath: paths.selfEval,
-      worktreePath: worktree.path,
+      worktreePath: workDir,
       evalReportPath: paths.evalReport,
     });
 
@@ -246,12 +269,20 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
   const totalTokens = cycles.reduce((sum, c) => sum + c.tokensUsed, 0);
 
   // Clean up on failure, preserve on success
-  if (finalVerdict === 'FAIL') {
-    log('All cycles exhausted — FAIL. Cleaning up worktree...');
-    await worktreeManager.cleanup(worktree);
+  if (useWorktree && worktreeManager && worktree) {
+    if (finalVerdict === 'FAIL') {
+      log('All cycles exhausted — FAIL. Cleaning up worktree...');
+      await worktreeManager.cleanup(worktree);
+    } else {
+      log(`SUCCESS — Branch ready for review: ${branchName}`);
+      log(`Worktree preserved at: ${workDir}`);
+    }
   } else {
-    log(`SUCCESS — Branch ready for review: ${worktree.branch}`);
-    log(`Worktree preserved at: ${worktree.path}`);
+    if (finalVerdict === 'FAIL') {
+      log('All cycles exhausted — FAIL.');
+    } else {
+      log(`SUCCESS — Changes on branch: ${branchName}`);
+    }
   }
 
   logPhase('Build Summary');
@@ -261,15 +292,16 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
   log(`Total tokens: ${totalTokens.toLocaleString()}`);
   log(`Total duration: ${(totalDuration / 1000 / 60).toFixed(1)} minutes`);
   if (finalVerdict === 'PASS') {
-    log(`Branch: ${worktree.branch}`);
+    log(`Branch: ${branchName}`);
   }
 
   return {
     success: finalVerdict === 'PASS',
     verdict: finalVerdict,
     totalCycles: cycles.length,
-    worktreePath: worktree.path,
-    branchName: worktree.branch,
+    workDir,
+    branchName,
+    useWorktree,
     cycles,
     totalCostUSD: totalCost,
     totalTokens,
@@ -279,7 +311,7 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
 
 // ─── Convenience: Plan + Build ───────────────────────────────
 
-export async function run(options: PlanOptions & { maxCycles?: number }): Promise<RunResult> {
+export async function run(options: PlanOptions & { maxCycles?: number; useWorktree?: boolean }): Promise<RunResult> {
   const planResult = await plan(options);
 
   // Determine the project config to use for build
@@ -295,6 +327,7 @@ export async function run(options: PlanOptions & { maxCycles?: number }): Promis
     projectConfig,
     handoffDir,
     maxCycles: options.maxCycles,
+    useWorktree: options.useWorktree,
   });
 
   return { plan: planResult, build: buildResult };

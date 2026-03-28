@@ -97,6 +97,7 @@ export interface BuildOptions {
   projectConfig: string;
   handoffDir: string;
   maxCycles?: number; // default: 5
+  useWorktree?: boolean; // default: true — set false to work in-place on current branch
 }
 
 export interface InitOptions {
@@ -106,6 +107,7 @@ export interface InitOptions {
 
 export interface RunOptions extends PlanOptions {
   maxCycles?: number;
+  useWorktree?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -127,8 +129,9 @@ export interface BuildResult {
   success: boolean;
   verdict: EvalVerdict;
   totalCycles: number;
-  worktreePath: string;
+  workDir: string; // worktree path or repo path when in-place
   branchName: string;
+  useWorktree: boolean;
   cycles: CycleResult[];
   totalCostUSD: number;
   totalTokens: number;
