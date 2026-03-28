@@ -120,9 +120,13 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
   log(`Project: ${projectConfig.name}`);
   log(`Max cycles: ${maxCycles}`);
 
+  // Read planning artifacts from the source handoff directory
+  const sourceHandoff = new HandoffManager(options.handoffDir);
+  const sourcePaths = sourceHandoff.getPaths();
+
   // Create worktree
   const worktreeManager = new WorktreeManager();
-  const featureName = extractFeatureName(options.contractPath);
+  const featureName = extractFeatureName(sourcePaths.featureContract);
   const worktree = await worktreeManager.create(
     projectConfig.repoPath,
     featureName,
@@ -132,20 +136,19 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
   log(`Worktree created: ${worktree.path}`);
   log(`Branch: ${worktree.branch}`);
 
-  // Set up handoff manager
+  // Set up handoff manager in worktree and copy planning artifacts
   const handoff = new HandoffManager(worktree.handoffDir);
   await handoff.ensureDir();
 
-  // Copy planning artifacts into worktree handoff dir
-  const contract = await readFile(options.contractPath, 'utf-8');
+  const contract = await readFile(sourcePaths.featureContract, 'utf-8');
   await handoff.writeFeatureContract(contract);
 
-  if (options.designDocPath && existsSync(options.designDocPath)) {
-    const designDoc = await readFile(options.designDocPath, 'utf-8');
+  if (existsSync(sourcePaths.designDoc)) {
+    const designDoc = await readFile(sourcePaths.designDoc, 'utf-8');
     await handoff.writeDesignDoc(designDoc);
   }
 
-  const behavioralSpec = await readFile(options.behavioralSpecPath, 'utf-8');
+  const behavioralSpec = await readFile(sourcePaths.behavioralSpec, 'utf-8');
   await handoff.writeBehavioralSpec(behavioralSpec);
 
   const startTime = Date.now();
@@ -296,11 +299,12 @@ export async function run(options: PlanOptions & { maxCycles?: number }): Promis
     throw new Error('No project config available. Provide --project or use greenfield mode.');
   }
 
+  // The plan result paths are all under the same handoff dir
+  const handoffDir = planResult.contractPath.replace(/\/[^/]+$/, '');
+
   const buildResult = await build({
     projectConfig,
-    contractPath: planResult.contractPath,
-    behavioralSpecPath: planResult.behavioralSpecPath,
-    designDocPath: planResult.designDocPath,
+    handoffDir,
     maxCycles: options.maxCycles,
   });
 

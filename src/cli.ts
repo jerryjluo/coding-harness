@@ -69,23 +69,17 @@ program
   .command('build')
   .description('Autonomous build loop: generate code and evaluate until PASS or max retries')
   .requiredOption('-p, --project <config>', 'Path to project config JSON')
-  .requiredOption('-c, --contract <path>', 'Path to feature-contract.md')
-  .requiredOption('-b, --behavioral-spec <path>', 'Path to behavioral-spec.md')
-  .option('-d, --design-doc <path>', 'Path to design-doc.md')
+  .requiredOption('-d, --handoff-dir <path>', 'Path to handoff directory containing planning artifacts')
   .option('-m, --max-cycles <n>', 'Maximum generate-evaluate cycles', '5')
   .action(async (opts: {
     project: string;
-    contract: string;
-    behavioralSpec: string;
-    designDoc?: string;
+    handoffDir: string;
     maxCycles: string;
   }) => {
     try {
       const result = await build({
         projectConfig: resolve(opts.project),
-        contractPath: resolve(opts.contract),
-        behavioralSpecPath: resolve(opts.behavioralSpec),
-        designDocPath: opts.designDoc ? resolve(opts.designDoc) : undefined,
+        handoffDir: resolve(opts.handoffDir),
         maxCycles: parseInt(opts.maxCycles, 10),
       });
 

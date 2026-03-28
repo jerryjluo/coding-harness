@@ -95,9 +95,7 @@ export interface PlanOptions {
 
 export interface BuildOptions {
   projectConfig: string;
-  contractPath: string;
-  behavioralSpecPath: string;
-  designDocPath?: string;
+  handoffDir: string;
   maxCycles?: number; // default: 5
 }
 
