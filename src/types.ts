@@ -87,14 +87,13 @@ export interface ProjectConfig {
 // ---------------------------------------------------------------------------
 
 export interface PlanOptions {
-  projectConfig?: string; // path to project JSON config (omit for greenfield)
-  newProject?: string; // project name for greenfield mode
+  projectDir?: string; // path to project root directory
   existingContract?: string; // resume from a previous contract
   featureDescription?: string; // what feature to build (skips interactive phase)
 }
 
 export interface BuildOptions {
-  projectConfig: string;
+  projectDir: string; // path to project root directory
   handoffDir: string;
   maxCycles?: number; // default: 5
   useWorktree?: boolean; // default: true — set false to work in-place on current branch
@@ -102,12 +101,22 @@ export interface BuildOptions {
 
 export interface InitOptions {
   projectPath: string;
-  outputPath?: string; // where to write the config JSON
+  outputPath?: string; // where to write the config JSON (default: <projectPath>/.harness/project.json)
 }
 
 export interface RunOptions extends PlanOptions {
   maxCycles?: number;
   useWorktree?: boolean;
+}
+
+// ---------------------------------------------------------------------------
+// Utility — resolve project config path from a project directory
+// ---------------------------------------------------------------------------
+
+/** Given a project root directory, return the path to its config file. */
+export function projectConfigPath(projectDir: string): string {
+  // Inline join to avoid circular imports
+  return `${projectDir}/${DEFAULTS.HARNESS_DIR}/${DEFAULTS.PROJECT_CONFIG_FILE}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -143,7 +152,6 @@ export interface PlanResult {
   contractPath: string;
   designDocPath: string;
   behavioralSpecPath: string;
-  projectConfigPath?: string; // only for greenfield
   costUSD: number;
 }
 
@@ -216,5 +224,5 @@ export const DEFAULTS = {
   PLANNER_MODEL: 'claude-sonnet-4-6',
   INIT_MODEL: 'claude-sonnet-4-6',
   HARNESS_DIR: '.harness',
-  PROJECTS_DIR: 'projects',
+  PROJECT_CONFIG_FILE: 'project.json',
 } as const;

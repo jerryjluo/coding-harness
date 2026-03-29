@@ -20,7 +20,7 @@ import type {
   RunResult,
   CycleResult,
 } from './types.js';
-import { DEFAULTS } from './types.js';
+import { DEFAULTS, projectConfigPath } from './types.js';
 
 function log(msg: string) {
   const timestamp = new Date().toISOString().slice(11, 19);
@@ -39,8 +39,7 @@ export async function init(options: InitOptions): Promise<string> {
   logPhase('Phase 0: Init — Exploring project and generating config');
 
   const projectPath = resolve(options.projectPath);
-  const projectName = projectPath.split('/').pop() ?? 'project';
-  const outputPath = options.outputPath ?? join(process.cwd(), DEFAULTS.PROJECTS_DIR, `${projectName}.json`);
+  const outputPath = options.outputPath ?? projectConfigPath(projectPath);
 
   log(`Exploring project at: ${projectPath}`);
   log(`Config will be written to: ${outputPath}`);
@@ -62,22 +61,20 @@ export async function init(options: InitOptions): Promise<string> {
 // ─── Phase 1: Plan ───────────────────────────────────────────
 
 export async function plan(options: PlanOptions): Promise<PlanResult> {
-  const isGreenfield = !!options.newProject;
+  logPhase('Phase 1: Plan');
 
-  logPhase(isGreenfield
-    ? `Phase 1: Plan — New project "${options.newProject}"`
-    : 'Phase 1: Plan — Interactive planning session');
-
-  let projectConfig: ProjectConfig | null = null;
-  let cwd = process.cwd();
-
-  if (options.projectConfig) {
-    const configContent = await readFile(options.projectConfig, 'utf-8');
-    projectConfig = JSON.parse(configContent) as ProjectConfig;
-    cwd = projectConfig.repoPath;
-    log(`Project: ${projectConfig.name}`);
-    log(`Repo: ${projectConfig.repoPath}`);
+  if (!options.projectDir) {
+    throw new Error('No project directory provided. Use -p to specify the project path.');
   }
+
+  const projectDir = resolve(options.projectDir);
+  const configFilePath = projectConfigPath(projectDir);
+  const configContent = await readFile(configFilePath, 'utf-8');
+  const projectConfig = JSON.parse(configContent) as ProjectConfig;
+  const cwd = projectConfig.repoPath;
+
+  log(`Project: ${projectConfig.name}`);
+  log(`Repo: ${projectConfig.repoPath}`);
 
   // Generate a unique feature name and create the .harness/<name>/ directory
   const featureName = generateFeatureName();
@@ -87,9 +84,7 @@ export async function plan(options: PlanOptions): Promise<PlanResult> {
   log(`Artifacts dir: ${featureDir}`);
 
   const result = await runPlannerAgent({
-    projectConfigPath: options.projectConfig ?? undefined,
-    isGreenfield,
-    projectName: options.newProject ?? undefined,
+    projectConfigPath: configFilePath,
     handoffDir: featureDir,
     cwd,
     featureDescription: options.featureDescription ?? undefined,
@@ -97,23 +92,13 @@ export async function plan(options: PlanOptions): Promise<PlanResult> {
 
   log(`Planning complete — cost: $${result.usage.costUSD.toFixed(4)}`);
 
-  const planResult: PlanResult = {
+  return {
     featureName,
     contractPath: join(featureDir, 'feature-contract.md'),
     designDocPath: join(featureDir, 'design-doc.md'),
     behavioralSpecPath: join(featureDir, 'behavioral-spec.md'),
     costUSD: result.usage.costUSD,
   };
-
-  if (isGreenfield) {
-    planResult.projectConfigPath = join(
-      process.cwd(),
-      DEFAULTS.PROJECTS_DIR,
-      `${options.newProject}.json`,
-    );
-  }
-
-  return planResult;
 }
 
 // ─── Phase 2: Build ──────────────────────────────────────────
@@ -122,7 +107,9 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
   logPhase('Phase 2: Build — Autonomous generate-evaluate loop');
 
   const maxCycles = options.maxCycles ?? DEFAULTS.MAX_CYCLES;
-  const configContent = await readFile(options.projectConfig, 'utf-8');
+  const projectDir = resolve(options.projectDir);
+  const configFilePath = projectConfigPath(projectDir);
+  const configContent = await readFile(configFilePath, 'utf-8');
   const projectConfig = JSON.parse(configContent) as ProjectConfig;
 
   const useWorktree = options.useWorktree !== false;
@@ -178,7 +165,7 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
     log(`[Cycle ${cycle}] Starting generator (${DEFAULTS.GENERATOR_MODEL})...`);
 
     const genResult = await runGeneratorAgent({
-      projectConfigPath: options.projectConfig,
+      projectConfigPath: configFilePath,
       contractPath: paths.featureContract,
       designDocPath: paths.designDoc,
       evalReportPath: cycle > 1 ? paths.evalReport : null,
@@ -208,7 +195,7 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
     log(`[Cycle ${cycle}] Starting evaluator (${DEFAULTS.EVALUATOR_MODEL})...`);
 
     const evalResult = await runEvaluatorAgent({
-      projectConfigPath: options.projectConfig,
+      projectConfigPath: configFilePath,
       contractPath: paths.featureContract,
       behavioralSpecPath: paths.behavioralSpec,
       selfEvalPath: paths.selfEval,
@@ -312,19 +299,22 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
 // ─── Convenience: Plan + Build ───────────────────────────────
 
 export async function run(options: PlanOptions & { maxCycles?: number; useWorktree?: boolean }): Promise<RunResult> {
-  const planResult = await plan(options);
-
-  // Determine the project config to use for build
-  const projectConfig = options.projectConfig ?? planResult.projectConfigPath;
-  if (!projectConfig) {
-    throw new Error('No project config available. Provide --project or use greenfield mode.');
+  // Auto-init: if a project dir is given but has no config, run init first
+  if (options.projectDir) {
+    const configFile = projectConfigPath(resolve(options.projectDir));
+    if (!existsSync(configFile)) {
+      log(`No config found at ${configFile} — running init automatically...`);
+      await init({ projectPath: options.projectDir });
+    }
   }
+
+  const planResult = await plan(options);
 
   // The plan result paths are all under the same handoff dir
   const handoffDir = planResult.contractPath.replace(/\/[^/]+$/, '');
 
   const buildResult = await build({
-    projectConfig,
+    projectDir: options.projectDir!,
     handoffDir,
     maxCycles: options.maxCycles,
     useWorktree: options.useWorktree,
