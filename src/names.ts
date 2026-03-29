@@ -1,5 +1,11 @@
 /**
- * Generates random memorable three-word names like "calm-silver-falcon" or "bold-misty-river".
+ * Generates unique, human-readable feature names for the harness.
+ *
+ * Names follow the format `YYYY-MM-DD_HHMMSS-adj-adj-noun` where:
+ * - The date/time prefix is UTC and ensures chronological uniqueness
+ * - Two alphabetically-sorted adjectives and a noun provide memorability
+ *
+ * Example: `2026-03-28_143045-bold-keen-falcon`
  */
 
 const ADJECTIVES = [
@@ -23,10 +29,17 @@ const NOUNS = [
   'trail', 'vale', 'wren', 'wolf',
 ];
 
+/** Selects a random element from a non-empty array. */
 function pick<T>(arr: T[]): T {
   return arr[Math.floor(Math.random() * arr.length)];
 }
 
+/**
+ * Generates a timestamped feature name like `2026-03-28_143045-bold-keen-falcon`.
+ *
+ * The two adjectives are always sorted alphabetically so the same pair
+ * always produces the same ordering regardless of draw order.
+ */
 export function generateFeatureName(): string {
   const now = new Date();
   const date = now.toISOString().slice(0, 10); // YYYY-MM-DD

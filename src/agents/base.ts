@@ -1,6 +1,15 @@
+/**
+ * Base agent runner — wraps the Claude Code SDK to execute agents with
+ * progress logging, token tracking, and cost aggregation.
+ *
+ * All four specialized agents (init, planner, generator, evaluator) delegate
+ * to {@link runAgent} with their own prompts, models, and tool restrictions.
+ */
+
 import { query, type Options, type SDKMessage, type SDKAssistantMessage, type SDKResultMessage } from '@anthropic-ai/claude-code';
 import type { AgentUsage } from '../types.js';
 
+/** Configuration passed to {@link runAgent} for a single agent invocation. */
 export interface AgentRunOptions {
   prompt: string;
   systemPrompt: string;
@@ -12,17 +21,32 @@ export interface AgentRunOptions {
   abortController?: AbortController;
 }
 
+/** The result of a single agent run, including all messages, usage metrics, and the final text output. */
 export interface AgentRunResult {
+  /** Full stream of SDK messages (assistant turns, tool calls, result). */
   messages: SDKMessage[];
+  /** Aggregated token counts, cost, and timing for this run. */
   usage: AgentUsage;
+  /** Text content of the last assistant message, or `null` if the agent produced no text. */
   lastAssistantMessage: string | null;
 }
 
+/** Writes a timestamped progress line to stdout for a given agent. */
 function logProgress(agentName: string, msg: string) {
   const timestamp = new Date().toISOString().slice(11, 19);
   process.stdout.write(`[${timestamp}] [${agentName}] ${msg}\n`);
 }
 
+/**
+ * Executes a Claude Code agent via the SDK, streaming messages and collecting metrics.
+ *
+ * Streams through all SDK messages, logging tool-use events as progress indicators
+ * and extracting token/cost data from the final result message. Returns the complete
+ * message history, aggregated usage, and the last assistant text for further processing.
+ *
+ * @param agentName - Identifies which agent is running (used for logging and usage tracking).
+ * @param options - Prompt, model, working directory, and tool configuration.
+ */
 export async function runAgent(
   agentName: 'init' | 'planner' | 'generator' | 'evaluator',
   options: AgentRunOptions,

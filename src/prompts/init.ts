@@ -3,6 +3,7 @@
  * a free-form project.md describing the project.
  */
 
+/** Builds the system prompt for the init agent, parameterized by the project path. */
 export function getInitSystemPrompt(projectPath: string): string {
   return `You are the Init Agent for a coding harness. Your job is to explore the project at \`${projectPath}\` and produce a comprehensive project description in Markdown.
 

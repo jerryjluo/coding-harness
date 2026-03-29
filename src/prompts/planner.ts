@@ -3,6 +3,10 @@
  * produces feature contracts, design docs, and behavioral specs.
  */
 
+/**
+ * Builds the system prompt for the planner agent.
+ * @param projectConfig - The full text of the project's `project.md` config, injected as context.
+ */
 export function getPlannerSystemPrompt(projectConfig: string): string {
   return `You are the Planner Agent for a coding harness. Your job is to explore the codebase, understand the current architecture, and produce a clear, complete plan for a feature.
 

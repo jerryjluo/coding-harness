@@ -1,5 +1,14 @@
 #!/usr/bin/env node
 
+/**
+ * CLI entry point for the coding harness.
+ *
+ * Exposes three commands:
+ * - `harness plan`  — Generate planning artifacts for a feature
+ * - `harness build` — Run the generate-evaluate loop against existing artifacts
+ * - `harness run`   — Plan + build in one step (with auto-init if needed)
+ */
+
 import 'dotenv/config';
 import { Command } from 'commander';
 import { resolve } from 'node:path';

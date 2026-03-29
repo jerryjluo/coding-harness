@@ -1,3 +1,17 @@
+/**
+ * Orchestrator — coordinates the four-phase harness pipeline.
+ *
+ * The harness runs features through a multi-agent pipeline:
+ *
+ * 1. **Init** — Explores the target project and generates a `project.md` config file.
+ * 2. **Plan** — Creates a feature contract, design doc, and behavioral spec.
+ * 3. **Build** — Runs a generate-evaluate loop (up to N cycles) until the implementation passes.
+ * 4. **Run** — Convenience wrapper that chains init (if needed) -> plan -> build.
+ *
+ * Each phase delegates to a specialized Claude Code agent via the SDK and communicates
+ * through markdown files in the handoff directory (`.harness/<feature-name>/`).
+ */
+
 import { join, resolve } from 'node:path';
 import { existsSync } from 'node:fs';
 import { exec as execCb } from 'node:child_process';
@@ -20,6 +34,7 @@ import type {
 } from './types.js';
 import { DEFAULTS, projectConfigPath } from './types.js';
 
+/** Prints a timestamped log line to stdout. */
 function log(msg: string) {
   const timestamp = new Date().toISOString().slice(11, 19);
   console.log(`[${timestamp}] ${msg}`);
@@ -27,6 +42,11 @@ function log(msg: string) {
 
 const exec = promisify(execCb);
 
+/**
+ * Detects the default branch of a git repository.
+ *
+ * Tries `origin/HEAD` first, then falls back to checking for `main` or `master`.
+ */
 async function detectBaseBranch(repoPath: string): Promise<string> {
   try {
     const { stdout } = await exec('git symbolic-ref refs/remotes/origin/HEAD', { cwd: repoPath });
@@ -42,6 +62,7 @@ async function detectBaseBranch(repoPath: string): Promise<string> {
   }
 }
 
+/** Prints a prominent phase banner to stdout. */
 function logPhase(phase: string) {
   console.log(`\n${'='.repeat(60)}`);
   console.log(`  ${phase}`);
@@ -50,6 +71,12 @@ function logPhase(phase: string) {
 
 // ─── Phase 0: Init ───────────────────────────────────────────
 
+/**
+ * Runs the init agent to explore a project and generate a `project.md` config file.
+ *
+ * @returns The absolute path to the written config file.
+ * @throws If the init agent fails to write the config file.
+ */
 export async function init(options: InitOptions): Promise<string> {
   logPhase('Phase 0: Init — Exploring project and generating config');
 
@@ -75,6 +102,16 @@ export async function init(options: InitOptions): Promise<string> {
 
 // ─── Phase 1: Plan ───────────────────────────────────────────
 
+/**
+ * Runs the planner agent to produce planning artifacts for a new feature.
+ *
+ * Creates a unique feature directory under `.harness/` and generates:
+ * - `feature-contract.md` — Requirements and acceptance criteria
+ * - `design-doc.md` — Architecture and component design
+ * - `behavioral-spec.md` — Testable Given/When/Then scenarios
+ *
+ * @throws If `projectDir` is not provided.
+ */
 export async function plan(options: PlanOptions): Promise<PlanResult> {
   logPhase('Phase 1: Plan');
 
@@ -116,6 +153,18 @@ export async function plan(options: PlanOptions): Promise<PlanResult> {
 
 // ─── Phase 2: Build ──────────────────────────────────────────
 
+/**
+ * Runs the autonomous generate-evaluate loop to implement a feature.
+ *
+ * For each cycle:
+ * 1. The **generator** agent reads the contract and design doc (or previous eval report
+ *    on retry), implements the feature, and writes a self-evaluation.
+ * 2. The **evaluator** agent independently verifies the implementation against the
+ *    behavioral spec and produces a PASS/FAIL verdict.
+ *
+ * The loop exits early on PASS or after `maxCycles` FAILs. On PASS with worktree mode,
+ * the worktree and branch are preserved for review. On FAIL, the worktree is cleaned up.
+ */
 export async function build(options: BuildOptions): Promise<BuildResult> {
   logPhase('Phase 2: Build — Autonomous generate-evaluate loop');
 
@@ -325,6 +374,13 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
 
 // ─── Convenience: Plan + Build ───────────────────────────────
 
+/**
+ * Runs the full pipeline: init (if config missing) -> plan -> build.
+ *
+ * This is the main entry point for one-command feature development.
+ * If the project doesn't have a `.harness/project.md` config, the init agent
+ * runs automatically before planning begins.
+ */
 export async function run(options: PlanOptions & { maxCycles?: number; useWorktree?: boolean }): Promise<RunResult> {
   // Auto-init: if a project dir is given but has no config, run init first
   if (options.projectDir) {

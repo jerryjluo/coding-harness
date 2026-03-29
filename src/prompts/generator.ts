@@ -3,6 +3,19 @@
  * to a feature contract and design doc.
  */
 
+/**
+ * Builds the system prompt for the generator agent.
+ *
+ * The prompt varies based on whether this is a fresh implementation or a retry
+ * after a FAIL verdict. On retries, additional instructions direct the generator
+ * to read the eval report first and focus on fixing identified failures.
+ *
+ * @param projectConfig - Full text of the project's `project.md` config.
+ * @param contractPath - Path to the feature contract artifact.
+ * @param designDocPath - Path to the design doc artifact.
+ * @param evalReportPath - Path to the previous eval report, or `null` on first cycle.
+ * @param isRetry - Whether this is a retry cycle after a FAIL.
+ */
 export function getGeneratorSystemPrompt(
   projectConfig: string,
   contractPath: string,

@@ -3,6 +3,14 @@
  * generator's implementation against the feature contract and behavioral spec.
  */
 
+/**
+ * Builds the system prompt for the evaluator agent.
+ *
+ * @param projectConfig - Full text of the project's `project.md` config.
+ * @param contractPath - Path to the feature contract to verify against.
+ * @param behavioralSpecPath - Path to the behavioral spec with testable scenarios.
+ * @param selfEvalPath - Path to the generator's self-evaluation for cross-checking.
+ */
 export function getEvaluatorSystemPrompt(
   projectConfig: string,
   contractPath: string,
