@@ -10,7 +10,10 @@
     "build": "tsc",
     "dev": "tsx src/cli.ts",
     "start": "node dist/cli.js",
-    "install-cli": "tsc && npm link"
+    "install-cli": "tsc && npm link",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "RUN_E2E=1 vitest run"
   },
   "dependencies": {
     "@anthropic-ai/claude-code": "^1.0.0",
@@ -20,6 +23,7 @@
   "devDependencies": {
     "@types/node": "^22.0.0",
     "tsx": "^4.19.0",
-    "typescript": "^5.7.0"
+    "typescript": "^5.7.0",
+    "vitest": "^4.1.2"
   }
 }
