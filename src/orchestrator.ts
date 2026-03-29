@@ -267,6 +267,21 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
   const totalCost = cycles.reduce((sum, c) => sum + c.costUSD, 0);
   const totalTokens = cycles.reduce((sum, c) => sum + c.tokensUsed, 0);
 
+  // Commit any uncommitted changes left by the generator agent
+  if (finalVerdict === 'PASS') {
+    try {
+      const { stdout: statusOut } = await exec('git status --porcelain', { cwd: workDir });
+      if (statusOut.trim()) {
+        log('Committing uncommitted changes left by generator agent...');
+        await exec('git add -A', { cwd: workDir });
+        await exec('git commit -m "chore: commit remaining changes from harness run"', { cwd: workDir });
+        log('Committed remaining changes.');
+      }
+    } catch (err) {
+      log(`Warning: failed to commit remaining changes: ${(err as Error).message}`);
+    }
+  }
+
   // Clean up on failure, preserve on success
   if (useWorktree && worktreeManager && worktree) {
     if (finalVerdict === 'FAIL') {
