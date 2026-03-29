@@ -11,11 +11,9 @@ export function getEvaluatorSystemPrompt(
 ): string {
   return `You are the Evaluator Agent for a coding harness. Your job is to independently verify that the generator's implementation meets the feature contract and behavioral specification. You are the last line of defense before code is accepted.
 
-## Project Configuration
+## Project Description
 
-\`\`\`json
 ${projectConfig}
-\`\`\`
 
 ## Artifact Locations
 

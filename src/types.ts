@@ -1,88 +1,6 @@
 // Shared TypeScript types and interfaces for the coding agent harness.
 
 // ---------------------------------------------------------------------------
-// Project config – per-project JSON files
-// ---------------------------------------------------------------------------
-
-export interface ProjectConfig {
-  name: string;
-  repoPath: string;
-  baseBranch: string;
-
-  stack: {
-    language: string;
-    runtime?: string;
-    framework?: string;
-    platform?: string;
-    testFramework?: string;
-    architecture?: string;
-    keyDependencies?: string[];
-  };
-
-  commands: {
-    install?: string | null;
-    build?: string | null;
-    dev?: string | null;
-    start?: string | null;
-    lint?: string | null;
-    test?: string | null;
-    testWatch?: string | null;
-    run?: string | null;
-    runRoot?: string | null;
-  };
-
-  codebase: {
-    srcDirs: string[];
-    testDirs: string[];
-    testFilePattern?: string;
-    entryPoint: string;
-    contextFiles: string[];
-    claudeMd?: string | null;
-    directoryMap?: Record<string, string>;
-  };
-
-  env?: {
-    required?: string[];
-    optional?: string[];
-    configFile?: string;
-    requiredKeys?: string[];
-    gatewayHost?: string;
-    rootRequired?: string;
-    rootReasons?: string[];
-  };
-
-  verification: {
-    type: 'server' | 'ios' | 'tui' | 'web';
-    // Server verification
-    startCommand?: string;
-    port?: number;
-    healthCheck?: string;
-    endpoints?: string[];
-    method?: string;
-    // iOS verification
-    simulator?: string;
-    bundleId?: string;
-    teamId?: string;
-    notes?: string[];
-    // TUI verification
-    tmuxConfig?: {
-      sessionName: string;
-      width: number;
-      height: number;
-    };
-  };
-
-  conventions?: {
-    architecture?: string;
-    patterns?: string[];
-    testStyle?: string;
-    states?: string;
-    keybindings?: Record<string, string>;
-    knownIssues?: string[];
-  };
-}
-
-// ---------------------------------------------------------------------------
 // CLI options
 // ---------------------------------------------------------------------------
 
@@ -101,7 +19,7 @@ export interface BuildOptions {
 
 export interface InitOptions {
   projectPath: string;
-  outputPath?: string; // where to write the config JSON (default: <projectPath>/.harness/project.json)
+  outputPath?: string; // where to write the project.md (default: <projectPath>/.harness/project.md)
 }
 
 export interface RunOptions extends PlanOptions {
@@ -224,5 +142,5 @@ export const DEFAULTS = {
   PLANNER_MODEL: 'claude-sonnet-4-6',
   INIT_MODEL: 'claude-sonnet-4-6',
   HARNESS_DIR: '.harness',
-  PROJECT_CONFIG_FILE: 'project.json',
+  PROJECT_CONFIG_FILE: 'project.md',
 } as const;

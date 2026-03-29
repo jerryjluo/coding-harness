@@ -28,6 +28,12 @@ function pick<T>(arr: T[]): T {
 }
 
 export function generateFeatureName(): string {
+  const now = new Date();
+  const date = now.toISOString().slice(0, 10); // YYYY-MM-DD
+  const hh = String(now.getUTCHours()).padStart(2, '0');
+  const mm = String(now.getUTCMinutes()).padStart(2, '0');
+  const ss = String(now.getUTCSeconds()).padStart(2, '0');
+  const time = `${hh}${mm}${ss}`;
   const [a, b] = [pick(ADJECTIVES), pick(ADJECTIVES)].sort();
-  return `${a}-${b}-${pick(NOUNS)}`;
+  return `${date}_${time}-${a}-${b}-${pick(NOUNS)}`;
 }

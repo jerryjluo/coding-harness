@@ -11,11 +11,11 @@ export interface InitAgentOptions {
 export async function runInitAgent(options: InitAgentOptions): Promise<AgentRunResult> {
   const systemPrompt = getInitSystemPrompt(options.projectPath);
 
-  const prompt = `Explore the project at ${options.projectPath} and generate a project config JSON file.
+  const prompt = `Explore the project at ${options.projectPath} and generate a project description in Markdown.
 
-You MUST write the final config JSON to this exact path: ${options.outputConfigPath}
+You MUST write the final project.md to this exact path: ${options.outputConfigPath}
 
-Explore the project structure thoroughly, then write the complete config JSON file. Do not ask questions — make your best judgment based on what you find. Mark uncertain fields with "_note" annotations.`;
+Explore the project structure thoroughly, then write the complete Markdown document. Do not ask questions — make your best judgment based on what you find. Mark uncertain areas with "(inferred, please verify)".`;
 
   return runAgent('init', {
     prompt,

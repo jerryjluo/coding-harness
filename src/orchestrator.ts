@@ -1,4 +1,3 @@
-import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { existsSync } from 'node:fs';
 import { exec as execCb } from 'node:child_process';
@@ -11,7 +10,6 @@ import { runPlannerAgent } from './agents/planner.js';
 import { runGeneratorAgent } from './agents/generator.js';
 import { runEvaluatorAgent } from './agents/evaluator.js';
 import type {
-  ProjectConfig,
   PlanOptions,
   BuildOptions,
   InitOptions,
@@ -25,6 +23,23 @@ import { DEFAULTS, projectConfigPath } from './types.js';
 function log(msg: string) {
   const timestamp = new Date().toISOString().slice(11, 19);
   console.log(`[${timestamp}] ${msg}`);
+}
+
+const exec = promisify(execCb);
+
+async function detectBaseBranch(repoPath: string): Promise<string> {
+  try {
+    const { stdout } = await exec('git symbolic-ref refs/remotes/origin/HEAD', { cwd: repoPath });
+    return stdout.trim().replace('refs/remotes/origin/', '');
+  } catch {
+    // Fallback: check if main or master exists
+    try {
+      await exec('git rev-parse --verify main', { cwd: repoPath });
+      return 'main';
+    } catch {
+      return 'master';
+    }
+  }
 }
 
 function logPhase(phase: string) {
@@ -69,16 +84,14 @@ export async function plan(options: PlanOptions): Promise<PlanResult> {
 
   const projectDir = resolve(options.projectDir);
   const configFilePath = projectConfigPath(projectDir);
-  const configContent = await readFile(configFilePath, 'utf-8');
-  const projectConfig = JSON.parse(configContent) as ProjectConfig;
-  const cwd = projectConfig.repoPath;
+  const projectName = projectDir.split('/').pop() ?? 'unknown';
 
-  log(`Project: ${projectConfig.name}`);
-  log(`Repo: ${projectConfig.repoPath}`);
+  log(`Project: ${projectName}`);
+  log(`Repo: ${projectDir}`);
 
   // Generate a unique feature name and create the .harness/<name>/ directory
   const featureName = generateFeatureName();
-  const featureDir = join(cwd, DEFAULTS.HARNESS_DIR, featureName);
+  const featureDir = join(projectDir, DEFAULTS.HARNESS_DIR, featureName);
 
   log(`Feature name: ${featureName}`);
   log(`Artifacts dir: ${featureDir}`);
@@ -86,7 +99,7 @@ export async function plan(options: PlanOptions): Promise<PlanResult> {
   const result = await runPlannerAgent({
     projectConfigPath: configFilePath,
     handoffDir: featureDir,
-    cwd,
+    cwd: projectDir,
     featureDescription: options.featureDescription ?? undefined,
   });
 
@@ -109,12 +122,12 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
   const maxCycles = options.maxCycles ?? DEFAULTS.MAX_CYCLES;
   const projectDir = resolve(options.projectDir);
   const configFilePath = projectConfigPath(projectDir);
-  const configContent = await readFile(configFilePath, 'utf-8');
-  const projectConfig = JSON.parse(configContent) as ProjectConfig;
+  const projectName = projectDir.split('/').pop() ?? 'unknown';
+  const baseBranch = await detectBaseBranch(projectDir);
 
   const useWorktree = options.useWorktree !== false;
 
-  log(`Project: ${projectConfig.name}`);
+  log(`Project: ${projectName}`);
   log(`Max cycles: ${maxCycles}`);
   log(`Mode: ${useWorktree ? 'worktree (isolated branch)' : 'in-place (current branch)'}`);
 
@@ -131,9 +144,9 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
     // Create worktree inside the feature directory
     worktreeManager = new WorktreeManager();
     worktree = await worktreeManager.create(
-      projectConfig.repoPath,
+      projectDir,
       options.handoffDir,
-      projectConfig.baseBranch,
+      baseBranch,
     );
     workDir = worktree.path;
     branchName = worktree.branch;
@@ -142,8 +155,7 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
     log(`Branch: ${branchName}`);
   } else {
     // Work directly in the project repo on whatever branch is checked out
-    workDir = projectConfig.repoPath;
-    const exec = promisify(execCb);
+    workDir = projectDir;
     const { stdout } = await exec('git rev-parse --abbrev-ref HEAD', { cwd: workDir });
     branchName = stdout.trim();
 

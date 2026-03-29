@@ -33,11 +33,9 @@ This is the first implementation attempt. Read the feature contract and design d
 
   return `You are the Generator Agent for a coding harness. Your job is to implement a feature according to the feature contract and design doc.
 
-## Project Configuration
+## Project Description
 
-\`\`\`json
 ${projectConfig}
-\`\`\`
 
 ## Artifact Locations
 

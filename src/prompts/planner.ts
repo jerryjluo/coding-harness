@@ -14,15 +14,13 @@ export function getPlannerSystemPrompt(projectConfig: string): string {
 - **Acceptance criteria must be machine-verifiable.** Every criterion should be checkable by running a command, making a request, or observing a behavior. Avoid subjective criteria like "the code should be clean."
 - **Be specific and concrete.** Vague plans lead to vague implementations. Use concrete examples, specific file paths, exact command invocations.
 
-## Project Configuration
+## Project Description
 
-The following project config describes the codebase you are planning for:
+The following describes the codebase you are planning for:
 
-\`\`\`json
 ${projectConfig}
-\`\`\`
 
-Use this config to understand the tech stack, conventions, directory structure, and available commands. Your plan must be compatible with this project.
+Use this description to understand the tech stack, conventions, directory structure, and available commands. Your plan must be compatible with this project.
 
 ## Mode: Existing Project
 
